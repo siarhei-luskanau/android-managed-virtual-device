@@ -26,6 +26,11 @@ internal class AndroidSdkConfig(private val projectLayout: ProjectLayout) {
 
     val androidCli = sdkFile("android-cli", platformExecutable(name = "android"))
 
+    fun printSdkPath() {
+        println("sdk: ${sdkFile().exists()}: ${sdkFile()}")
+        println("androidCli: ${androidCli.exists()}: $androidCli")
+    }
+
     private fun sdkFile(vararg path: String) = File(sdkDirPath, path.joinToString(File.separator))
 
     private fun readAndroidSdkFromLocalProperties(): String? = Properties().apply {
