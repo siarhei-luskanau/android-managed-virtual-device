@@ -1,10 +1,7 @@
 package convention.android.emulator
 
-import java.io.File
 import java.io.FileOutputStream
-import java.io.InputStream
-import java.net.URL
-import java.util.zip.ZipFile
+import java.net.URI
 import org.apache.tools.ant.taskdefs.condition.Os
 import org.gradle.api.file.ProjectLayout
 
@@ -12,110 +9,50 @@ class AndroidSdkHelper(projectLayout: ProjectLayout, private val execWrapper: Ex
 
     private val androidSdkConfig = AndroidSdkConfig(projectLayout = projectLayout)
 
-    fun setupAndroidCmdlineTools() {
-        androidSdkConfig.printSdkPath()
-        val commandlinetoolsUrl = commandLineToolsUrl(
-            platform = when {
-                Os.isFamily(Os.FAMILY_WINDOWS) -> "win"
-                Os.isFamily(Os.FAMILY_MAC) -> "mac"
-                else -> "linux"
-            }
-        )
-
-        val commandlinetoolsPath = "${androidSdkConfig.sdkDirPath}/commandlinetools.zip"
-
-        File(commandlinetoolsPath).parentFile.let {
-            println("creating folder: $it")
-            it.mkdirs()
-        }
-
-        println("downloading: $commandlinetoolsUrl")
-        URL(commandlinetoolsUrl).openStream().use { input ->
-            FileOutputStream(File(commandlinetoolsPath)).use { output ->
-                input.copyTo(output)
-            }
-        }
-        println("downloaded: $commandlinetoolsUrl")
-
-        "${androidSdkConfig.sdkDirPath}/cmdline-tools/".also {
-            println("deleting: $it")
-            File(it).deleteRecursively()
-            println("deleted: $it")
-        }
-
-        println("unzupping: $commandlinetoolsPath")
-        val destDirectory = File(commandlinetoolsPath).parentFile
-        ZipFile(commandlinetoolsPath).use { zip ->
-            zip.entries().asSequence().forEach { entry ->
-                if (entry.isDirectory) {
-                    File(destDirectory, entry.name).mkdirs()
-                } else {
-                    zip.getInputStream(entry).use { input ->
-                        val outputFile = File(destDirectory, entry.name)
-                        outputFile.parentFile.mkdirs()
-                        outputFile.outputStream().use { input.copyTo(it) }
-                        outputFile.setExecutable(true)
-                    }
-                }
-            }
-        }
-        println("unzupped: $commandlinetoolsPath")
-
-        println("deleting: $commandlinetoolsPath")
-        File(commandlinetoolsPath).deleteRecursively()
-        println("deleted: $commandlinetoolsPath")
-
-        if (androidSdkConfig.isLinuxArm64) {
-            downloadAndroidCliArm64()
-        }
-
-        execWrapper.exec(
-            commandLine = listOf(
-                "${androidSdkConfig.sdkmanager}",
-                "--licenses",
-                "--sdk_root=${androidSdkConfig.sdkDirPath}"
-            ),
-            inputStream = yesInputStream(),
-            addToSystemEnvironment = androidSdkConfig.sdkmanagerEnvironment
-        ).also { println("ExecOutput: $it") }
-
-        execWrapper.exec(
-            commandLine = listOf(
-                androidSdkConfig.sdkmanager.absolutePath,
-                "cmdline-tools;${AndroidSdkConst.CMDLINETOOLS_VERSION}",
-                "--sdk_root=${androidSdkConfig.sdkDirPath}"
-            ),
-            inputStream = yesInputStream(),
-            addToSystemEnvironment = androidSdkConfig.sdkmanagerEnvironment
-        ) // .also { println("ExecOutput: $it") }
+    fun setupAndroidCli() {
+        downloadAndroidCli()
+        android("info")
+        android("sdk", "install", "platform-tools")
+        android("sdk", "list")
     }
 
-    private fun downloadAndroidCliArm64() {
-        val androidCli = androidSdkConfig.androidCliArm64
+    fun listSdkPackages() {
+        android("sdk", "list", "--all")
+    }
+
+    private fun downloadAndroidCli() {
+        val androidCli = androidSdkConfig.androidCli
+        val url = androidCliUrl()
         androidCli.parentFile.mkdirs()
-        println("downloading: $ANDROID_CLI_LINUX_ARM64_URL")
-        URL(ANDROID_CLI_LINUX_ARM64_URL).openStream().use { input ->
+        println("downloading: $url")
+        URI(url).toURL().openStream().use { input ->
             FileOutputStream(androidCli).use { output -> input.copyTo(output) }
         }
         androidCli.setExecutable(true)
         println("downloaded: $androidCli")
     }
 
+    private fun android(vararg args: String): String = execWrapper.exec(
+        commandLine = listOf(
+            androidSdkConfig.androidCli.absolutePath,
+            "--no-metrics",
+            "--sdk=${androidSdkConfig.sdkDirPath}"
+        ) + args
+    )
+
     companion object {
-        private const val ANDROID_CLI_LINUX_ARM64_URL =
-            "https://dl.google.com/android/cli/latest/linux_arm64/android"
+        private const val ANDROID_CLI_BASE_URL = "https://dl.google.com/android/cli/latest"
 
-        private fun yesInputStream() = object : InputStream() {
-            private val yesString = "y\n"
-            private var counter = 0
-
-            override fun read(): Int = yesString[counter % 2].also { counter++ }.code
+        private fun androidCliUrl(): String {
+            val arch = when (System.getProperty("os.arch")) {
+                "aarch64", "arm64" -> "arm64"
+                else -> "x86_64"
+            }
+            return when {
+                Os.isFamily(Os.FAMILY_WINDOWS) -> "$ANDROID_CLI_BASE_URL/windows_x86_64/android.exe"
+                Os.isFamily(Os.FAMILY_MAC) -> "$ANDROID_CLI_BASE_URL/darwin_$arch/android"
+                else -> "$ANDROID_CLI_BASE_URL/linux_$arch/android"
+            }
         }
-
-        private fun commandLineToolsUrl(platform: String): String = StringBuilder()
-            .append("https://dl.google.com/android/repository/commandlinetools-")
-            .append(platform)
-            .append("_latest.zip")
-            .toString()
     }
 }

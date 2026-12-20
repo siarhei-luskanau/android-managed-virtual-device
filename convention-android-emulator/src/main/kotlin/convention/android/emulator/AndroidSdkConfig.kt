@@ -24,38 +24,7 @@ internal class AndroidSdkConfig(private val projectLayout: ProjectLayout) {
         writeAndroidSdkToLocalProperties()
     }
 
-    val sdkmanager = sdkFile(
-        "cmdline-tools",
-        "bin",
-        platformExecutable(name = "sdkmanager", ext = "bat")
-    )
-    val avdmanager = sdkFile(
-        "cmdline-tools",
-        AndroidSdkConst.CMDLINETOOLS_VERSION,
-        "bin",
-        platformExecutable(name = "avdmanager", ext = "bat")
-    )
-    val androidCliArm64 = sdkFile("android-cli", "android")
-    val isLinuxArm64: Boolean =
-        Os.isFamily(Os.FAMILY_UNIX) &&
-            !Os.isFamily(Os.FAMILY_MAC) &&
-            System.getProperty("os.arch") in setOf("aarch64", "arm64")
-    val sdkmanagerEnvironment: Map<String, String>
-        get() = if (isLinuxArm64) {
-            mapOf("ANDROID_CLI_BIN" to androidCliArm64.absolutePath)
-        } else {
-            emptyMap()
-        }
-    val emulator = sdkFile("emulator", platformExecutable(name = "emulator"))
-    val adb = sdkFile("platform-tools", platformExecutable(name = "adb"))
-
-    fun printSdkPath() {
-        println("sdk: ${sdkFile().exists()}: ${sdkFile()}")
-        println("sdkmanager: ${sdkmanager.exists()}: $sdkmanager")
-        println("avdmanager: ${avdmanager.exists()}: $avdmanager")
-        println("emulator: ${emulator.exists()}: $emulator")
-        println("adb: ${adb.exists()}: $adb")
-    }
+    val androidCli = sdkFile("android-cli", platformExecutable(name = "android"))
 
     private fun sdkFile(vararg path: String) = File(sdkDirPath, path.joinToString(File.separator))
 
@@ -79,12 +48,8 @@ internal class AndroidSdkConfig(private val projectLayout: ProjectLayout) {
         }
     }
 
-    private fun platformExecutable(name: String, ext: String = "exe"): String =
-        if (Os.isFamily(Os.FAMILY_WINDOWS)) {
-            "$name.$ext"
-        } else {
-            name
-        }
+    private fun platformExecutable(name: String): String =
+        if (Os.isFamily(Os.FAMILY_WINDOWS)) "$name.exe" else name
 
     companion object {
         private const val LOCAL_PROPERTIES_FILE_NAME = "local.properties"
