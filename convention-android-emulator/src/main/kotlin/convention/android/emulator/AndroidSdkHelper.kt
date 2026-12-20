@@ -88,6 +88,7 @@ class AndroidSdkHelper(projectLayout: ProjectLayout, private val execWrapper: Ex
         private fun yesInputStream() = object : InputStream() {
             private val yesString = "y\n"
             private var counter = 0
+
             override fun read(): Int = yesString[counter % 2].also { counter++ }.code
         }
 

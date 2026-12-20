@@ -13,7 +13,7 @@ plugins {
 }
 
 allprojects {
-    apply(from = "$rootDir/ktlint.gradle")
+    apply(from = "$rootDir/ktlint.gradle.kts")
     apply(plugin = "io.gitlab.arturbosch.detekt")
     detekt {
         parallel = true
@@ -55,6 +55,7 @@ tasks.register("ciSdkManagerLicenses") {
             val yesInputStream = object : InputStream() {
                 private val yesString = "y\n"
                 private var counter = 0
+
                 override fun read(): Int = yesString[counter % 2].also { counter++ }.code
             }
             injected.execOperations.exec {
