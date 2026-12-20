@@ -35,6 +35,17 @@ internal class AndroidSdkConfig(private val projectLayout: ProjectLayout) {
         "bin",
         platformExecutable(name = "avdmanager", ext = "bat")
     )
+    val androidCliArm64 = sdkFile("android-cli", "android")
+    val isLinuxArm64: Boolean =
+        Os.isFamily(Os.FAMILY_UNIX) &&
+            !Os.isFamily(Os.FAMILY_MAC) &&
+            System.getProperty("os.arch") in setOf("aarch64", "arm64")
+    val sdkmanagerEnvironment: Map<String, String>
+        get() = if (isLinuxArm64) {
+            mapOf("ANDROID_CLI_BIN" to androidCliArm64.absolutePath)
+        } else {
+            emptyMap()
+        }
     val emulator = sdkFile("emulator", platformExecutable(name = "emulator"))
     val adb = sdkFile("platform-tools", platformExecutable(name = "adb"))
 

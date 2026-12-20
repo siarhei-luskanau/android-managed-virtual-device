@@ -65,13 +65,18 @@ class AndroidSdkHelper(projectLayout: ProjectLayout, private val execWrapper: Ex
         File(commandlinetoolsPath).deleteRecursively()
         println("deleted: $commandlinetoolsPath")
 
+        if (androidSdkConfig.isLinuxArm64) {
+            downloadAndroidCliArm64()
+        }
+
         execWrapper.exec(
             commandLine = listOf(
                 "${androidSdkConfig.sdkmanager}",
                 "--licenses",
                 "--sdk_root=${androidSdkConfig.sdkDirPath}"
             ),
-            inputStream = yesInputStream()
+            inputStream = yesInputStream(),
+            addToSystemEnvironment = androidSdkConfig.sdkmanagerEnvironment
         ).also { println("ExecOutput: $it") }
 
         execWrapper.exec(
@@ -80,11 +85,26 @@ class AndroidSdkHelper(projectLayout: ProjectLayout, private val execWrapper: Ex
                 "cmdline-tools;${AndroidSdkConst.CMDLINETOOLS_VERSION}",
                 "--sdk_root=${androidSdkConfig.sdkDirPath}"
             ),
-            inputStream = yesInputStream()
+            inputStream = yesInputStream(),
+            addToSystemEnvironment = androidSdkConfig.sdkmanagerEnvironment
         ) // .also { println("ExecOutput: $it") }
     }
 
+    private fun downloadAndroidCliArm64() {
+        val androidCli = androidSdkConfig.androidCliArm64
+        androidCli.parentFile.mkdirs()
+        println("downloading: $ANDROID_CLI_LINUX_ARM64_URL")
+        URL(ANDROID_CLI_LINUX_ARM64_URL).openStream().use { input ->
+            FileOutputStream(androidCli).use { output -> input.copyTo(output) }
+        }
+        androidCli.setExecutable(true)
+        println("downloaded: $androidCli")
+    }
+
     companion object {
+        private const val ANDROID_CLI_LINUX_ARM64_URL =
+            "https://dl.google.com/android/cli/latest/linux_arm64/android"
+
         private fun yesInputStream() = object : InputStream() {
             private val yesString = "y\n"
             private var counter = 0
@@ -95,8 +115,6 @@ class AndroidSdkHelper(projectLayout: ProjectLayout, private val execWrapper: Ex
         private fun commandLineToolsUrl(platform: String): String = StringBuilder()
             .append("https://dl.google.com/android/repository/commandlinetools-")
             .append(platform)
-            .append("-")
-            .append(AndroidSdkConst.COMMANDLINETOOLS_VERSION)
             .append("_latest.zip")
             .toString()
     }

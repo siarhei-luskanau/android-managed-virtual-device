@@ -51,6 +51,7 @@ tasks.register("ciSdkManagerLicenses") {
     val injected = project.objects.newInstance<Injected>()
     doLast {
         val sdkDirPath = injected.getAndroidSdkPath()
+        val androidCliBin = File(sdkDirPath, "android-cli/android").takeIf { it.exists() }
         injected.getSdkManagerFile()?.let { sdkManagerFile ->
             val yesInputStream = object : InputStream() {
                 private val yesString = "y\n"
@@ -61,11 +62,13 @@ tasks.register("ciSdkManagerLicenses") {
             injected.execOperations.exec {
                 commandLine =
                     listOf(sdkManagerFile.absolutePath, "--list", "--sdk_root=$sdkDirPath")
+                androidCliBin?.also { environment("ANDROID_CLI_BIN", it.absolutePath) }
                 println("exec: ${this.commandLine.joinToString(separator = " ")}")
             }.apply { println("ExecResult: ${this.exitValue}") }
             injected.execOperations.exec {
                 commandLine =
                     listOf(sdkManagerFile.absolutePath, "--licenses", "--sdk_root=$sdkDirPath")
+                androidCliBin?.also { environment("ANDROID_CLI_BIN", it.absolutePath) }
                 standardInput = yesInputStream
                 println("exec: ${this.commandLine.joinToString(separator = " ")}")
             }.apply { println("ExecResult: ${this.exitValue}") }
